@@ -21,5 +21,5 @@ work/
 **/keys.txt
 
 # Per-operator env values (template stays: environments/example.yaml)
-environments/*.yaml
-!environments/example.yaml
+homelab/environments/*.yaml
+!homelab/environments/example.yaml

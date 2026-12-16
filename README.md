@@ -1,6 +1,6 @@
-# homelab-infra
+# platform-infra
 
-A single-node Kubernetes data platform, managed as declarative Helmfile stacks that toggle by lifecycle tier. The whole cluster — object store, catalog, orchestration, compute, streaming, ML — fits inside a **27 GiB homelab node** by keeping a small base always on and switching heavier workloads on and off with one command.
+Infrastructure for every environment the data platform runs on. `homelab/` holds a single-node Kubernetes data platform, managed as declarative Helmfile stacks that toggle by lifecycle tier. The whole cluster — object store, catalog, orchestration, compute, streaming, ML — fits inside a **27 GiB homelab node** by keeping a small base always on and switching heavier workloads on and off with one command.
 
 Built as a portfolio piece for ML platform engineering: the interesting part is not the tool list but the decisions that make a production-shaped stack fit on one machine and stay reproducible.
 
@@ -79,6 +79,7 @@ Tiers, namespaces, profiles, the memory budget and where-to-put-something rules:
 Bring your own Kubernetes (k3s, k3d, kind, bare metal). Nothing cluster-specific is committed — you need `kubectl` access via a kubeconfig. k3s with `--disable traefik` is recommended, since Traefik comes from the platform stack.
 
 ```bash
+cd homelab
 mise trust
 mise install                 # helm, helmfile, kubectl, jq
 mise run bootstrap           # helm-diff plugin
@@ -89,9 +90,9 @@ cp .env.example .env                                     # fill in the passwords
 $EDITOR environments/homelab.yaml .env
 ```
 
-`environments/<env>.yaml` holds everything cluster-specific — storage class, ingress host suffix, MinIO bucket names, endpoints, and per-stack sizing. See [environments/example.yaml](environments/example.yaml).
+`homelab/environments/<env>.yaml` holds everything cluster-specific — storage class, ingress host suffix, MinIO bucket names, endpoints, and per-stack sizing. See [homelab/environments/example.yaml](homelab/environments/example.yaml).
 
-Then bring up the stacks in tier order:
+Then, from `homelab/`, bring up the stacks in tier order:
 
 ```bash
 mise run up --stack platform   # tier 0 — namespaces, quotas, Traefik, operators
@@ -111,19 +112,20 @@ Inspect anything: `mise run diff` (what an apply would change), `mise run status
 ## Layout
 
 ```
-homelab-infra/
-├── mise.toml                 # tool versions + task entrypoints
-├── helmfile.yaml             # root: bundles stacks/*
-├── environments/example.yaml # everything cluster-specific
-├── stacks/
-│   ├── platform/             # always on — ingress, quotas, every operator
-│   ├── observability/        # always on
-│   ├── core/                 # always on — MinIO, PostgreSQL, Polaris
-│   └── workloads/{orchestration,compute,stream,ml,governance}/   # toggled
+platform-infra/
+├── homelab/                      # Helmfile: the single-node cluster
+│   ├── mise.toml                 # tool versions + task entrypoints
+│   ├── helmfile.yaml             # root: bundles stacks/*
+│   ├── environments/example.yaml # everything cluster-specific
+│   └── stacks/
+│       ├── platform/             # always on — ingress, quotas, every operator
+│       ├── observability/        # always on
+│       ├── core/                 # always on — MinIO, PostgreSQL, Polaris
+│       └── workloads/{orchestration,compute,stream,ml,governance}/   # toggled
 └── docs/architecture/stacks.md
 ```
 
-Each stack folder holds `helmfile.yaml`, `values/` and `manifests/`, so it is self-contained.
+Each stack folder holds `helmfile.yaml`, `values/` and `manifests/`, so it is self-contained. Cloud environments get their own top-level folder next to `homelab/` (Terraform for AWS).
 
 ## Related
 

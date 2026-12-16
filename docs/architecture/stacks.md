@@ -41,7 +41,7 @@ Operators live in tier 0, their custom resources in tier 2. Strimzi is tier 0; t
 
 Implemented today: `platform`, `core` and `workloads/orchestration`. The rest get folders as they land.
 
-Every folder holds `helmfile.yaml`, `values/`, `manifests/`.
+Every folder holds `helmfile.yaml`, `values/`, `manifests/`. Paths here are relative to `homelab/`, and `mise run` tasks run from there.
 
 ## Demo combinations
 

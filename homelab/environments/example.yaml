@@ -48,7 +48,7 @@ sizing:
 
 airflow:
   gitSync:
-    repo: https://github.com/revelly-io/data-platform.git
+    repo: https://github.com/ethanlee-dataworks/data-platform.git
     branch: main
     subPath: ""
 
