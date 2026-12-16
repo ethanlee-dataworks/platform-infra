@@ -16,6 +16,11 @@
       "actions": ["Read:${LANDING_BUCKET}", "List:${LANDING_BUCKET}", "Read:${LOGS_BUCKET}", "List:${LOGS_BUCKET}", "Write:${LOGS_BUCKET}"]
     },
     {
+      "name": "landing-reader",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_LANDING_READER_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_LANDING_READER_SECRET_KEY}" }],
+      "actions": ["Read:${LANDING_BUCKET}", "List:${LANDING_BUCKET}"]
+    },
+    {
       "name": "airflow-logs",
       "credentials": [{ "accessKey": "${SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY}" }],
       "actions": ["Read:${LOGS_BUCKET}", "List:${LOGS_BUCKET}", "Write:${LOGS_BUCKET}"]
