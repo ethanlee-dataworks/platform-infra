@@ -24,6 +24,8 @@ domains:
   polaris: polaris-dev.example.com
   # Polaris Console (web UI). Logs in with a Polaris client id and secret.
   polarisConsole: polaris-console-dev.example.com
+  # Grafana: metrics and logs. Grafana's own login.
+  grafana: grafana-dev.example.com
   # Spark History Server. Basic auth at Traefik.
   sparkHistory: spark-history-dev.example.com
   # SeaweedFS admin UI (file browser). Password login.

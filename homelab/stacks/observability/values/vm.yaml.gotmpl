@@ -1,0 +1,143 @@
+fullnameOverride: vm
+
+victoria-metrics-operator:
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+  # Config-reloader sidecars have no limit by default, so the namespace LimitRange gives
+  # each one 1Gi and the quota fills up.
+  env:
+    - { name: VM_CONFIG_RELOADER_LIMIT_MEMORY, value: 64Mi }
+
+syncJob:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+vmsingle:
+  spec:
+    retentionPeriod: 14d
+    storage:
+      storageClassName: {{ .Values.cluster.storageClass | quote }}
+      resources:
+        requests:
+          storage: 20Gi
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { memory: 1Gi }
+
+vmagent:
+  spec:
+    scrapeInterval: 30s
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }
+
+# Container logs from every node.
+vlsingle:
+  enabled: true
+  spec:
+    retentionPeriod: 7d
+    storage:
+      storageClassName: {{ .Values.cluster.storageClass | quote }}
+      resources:
+        requests:
+          storage: 20Gi
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 1Gi }
+
+vlagent:
+  enabled: true
+  spec:
+    k8sCollector:
+      enabled: true
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { memory: 256Mi }
+
+# Receivers (mail) come with the Phase 3 alerts.
+alertmanager:
+  spec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+
+vmalert:
+  spec:
+    resources:
+      requests: { cpu: 20m, memory: 64Mi }
+      limits: { memory: 256Mi }
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+  # Datasources for VictoriaLogs and VictoriaMetrics' own query language.
+  plugins:
+    - victoriametrics-logs-datasource
+    - victoriametrics-metrics-datasource
+  sidecar:
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 128Mi }
+    # Off /var/lib/grafana/dashboards, where the grafana.com downloads below land.
+    dashboards:
+      folder: /var/lib/grafana/sidecar-dashboards
+  downloadDashboards:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+  ingress:
+    enabled: true
+    ingressClassName: {{ .Values.ingress.className | quote }}
+    hosts:
+      - {{ .Values.domains.grafana | quote }}
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: platform
+          folder: Platform
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards/platform
+  # grafana.com dashboards, pinned by revision.
+  dashboards:
+    platform:
+      cloudnativepg:
+        gnetId: 20417
+        revision: 5
+        datasource: VictoriaMetrics
+      traefik:
+        gnetId: 17346
+        revision: 9
+        datasource: VictoriaMetrics
+      seaweedfs:
+        gnetId: 10423
+        revision: 6
+        datasource: VictoriaMetrics
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# k3s runs these inside the k3s process, not as scrapeable pods.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false

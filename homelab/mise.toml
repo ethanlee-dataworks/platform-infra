@@ -168,7 +168,7 @@ for v in POSTGRES_APP_PASSWORD AIRFLOW_ADMIN_USERNAME AIRFLOW_ADMIN_PASSWORD \
   POLARIS_ROOT_CLIENT_ID POLARIS_ROOT_CLIENT_SECRET POLARIS_TOKEN_KEY \
   POLARIS_SPARK_CLIENT_ID POLARIS_SPARK_CLIENT_SECRET \
   POLARIS_READER_CLIENT_ID POLARIS_READER_CLIENT_SECRET \
-  SPARK_HISTORY_UI_USER SPARK_HISTORY_UI_PASSWORD; do
+  SPARK_HISTORY_UI_USER SPARK_HISTORY_UI_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD; do
   eval "[ -n \"\${$v:-}\" ]" || { echo "set $v in .env" >&2; exit 1; }
 done
 
@@ -212,6 +212,9 @@ sync_secret core polaris-root Opaque \
 sync_secret core polaris-principals Opaque \
   "sparkClientId=$POLARIS_SPARK_CLIENT_ID" "sparkClientSecret=$POLARIS_SPARK_CLIENT_SECRET" \
   "readerClientId=$POLARIS_READER_CLIENT_ID" "readerClientSecret=$POLARIS_READER_CLIENT_SECRET"
+
+sync_secret observability grafana-admin Opaque \
+  "admin-user=$GRAFANA_ADMIN_USER" "admin-password=$GRAFANA_ADMIN_PASSWORD"
 
 sync_secret orchestration airflow-admin Opaque \
   "username=$AIRFLOW_ADMIN_USERNAME" "password=$AIRFLOW_ADMIN_PASSWORD"

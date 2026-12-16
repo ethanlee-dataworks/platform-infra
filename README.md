@@ -64,7 +64,7 @@ Tiers, namespaces, profiles, the memory budget and where-to-put-something rules:
 | Stack                     | Tier | Contents                                                   | Status  |
 | ------------------------- | ---- | ---------------------------------------------------------- | ------- |
 | `platform`                | 0    | Traefik, cert-manager, namespaces + quotas, every operator | ✅      |
-| `observability`           | 0    | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs           | planned |
+| `observability`           | 0    | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs           | ✅      |
 | `core`                    | 1    | SeaweedFS, PostgreSQL (CNPG), Polaris                      | ✅      |
 | `workloads/orchestration` | 2    | Airflow                                                    | ✅      |
 | `workloads/compute`       | 2    | Spark driver RBAC, Spark History Server; Trino             | partial |

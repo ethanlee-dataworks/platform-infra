@@ -1,0 +1,4 @@
+apiVersion: v2
+name: scrapes
+description: VictoriaMetrics scrape configs for platform components without their own.
+version: 0.1.0

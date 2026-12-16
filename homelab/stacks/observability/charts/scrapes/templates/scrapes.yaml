@@ -1,0 +1,50 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: seaweedfs
+spec:
+  namespaceSelector: { matchNames: [core] }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seaweedfs
+      app.kubernetes.io/component: seaweedfs-all-in-one
+  endpoints:
+    - port: server-metrics
+---
+# Quarkus metrics on the management port.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  name: polaris
+spec:
+  namespaceSelector: { matchNames: [core] }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: polaris
+  endpoints:
+    - port: polaris-mgmt
+      path: /q/metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: traefik
+spec:
+  namespaceSelector: { matchNames: [platform] }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+  podMetricsEndpoints:
+    - port: metrics
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: cloudnativepg
+spec:
+  namespaceSelector: { matchNames: [core] }
+  selector:
+    matchExpressions:
+      - { key: cnpg.io/cluster, operator: Exists }
+  podMetricsEndpoints:
+    - port: metrics

@@ -1,0 +1,49 @@
+environments:
+  homelab:
+    values:
+      - ../../environments/homelab.yaml
+  default:
+    values:
+      - ../../environments/example.yaml
+
+---
+
+# Tier 0: always on. Metrics (VMSingle + vmagent), logs (VLSingle + VLAgent), alerting
+# (vmalert + Alertmanager, no receivers yet) and Grafana, all from one chart.
+#
+# Credentials (grafana-admin) are created here by `mise run secrets:sync`, which
+# `up --stack observability` runs first.
+helmDefaults:
+  createNamespace: false
+  wait: true
+  timeout: 900
+  atomic: true
+
+repositories:
+  - name: vm
+    url: https://victoriametrics.github.io/helm-charts/
+
+releases:
+  - name: vm
+    namespace: observability
+    chart: vm/victoria-metrics-k8s-stack
+    version: 0.100.2
+    # Helm never upgrades crds/, and the diff needs them before the first install.
+    # `prepare` runs before the diff. Keep the version in step with the line above.
+    hooks:
+      - events: ["prepare"]
+        showlogs: true
+        command: sh
+        args:
+          - -c
+          - "helm show crds vm/victoria-metrics-k8s-stack --version 0.100.2 | kubectl apply --server-side --force-conflicts -f -"
+    values:
+      - values/vm.yaml.gotmpl
+
+  # Scrape configs for components whose charts don't ship one (SeaweedFS, Polaris,
+  # Traefik, CloudNativePG).
+  - name: scrapes
+    namespace: observability
+    chart: ./charts/scrapes
+    needs:
+      - vm
