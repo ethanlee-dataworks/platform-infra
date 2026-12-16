@@ -1,0 +1,5 @@
+# Public hostnames that pods resolve to Traefik instead of going out through Cloudflare.
+hosts: []
+ingressClassName: traefik
+# Traefik terminates TLS for these hosts with Let's Encrypt certs (ClusterIssuer below).
+traefikService: traefik.platform.svc.cluster.local

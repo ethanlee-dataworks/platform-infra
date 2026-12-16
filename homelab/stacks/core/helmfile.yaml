@@ -31,12 +31,26 @@ repositories:
     url: https://cloudnative-pg.github.io/charts
 
 releases:
-  # CoreDNS rewrite and the Let's Encrypt issuer for the S3 hostname.
-  - name: s3-routing
+  # CoreDNS rewrite and the Let's Encrypt issuer for the S3 and Polaris hostnames.
+  - name: host-routing
     namespace: core
-    chart: ./charts/s3-routing
+    chart: ./charts/host-routing
     values:
-      - values/s3-routing.yaml.gotmpl
+      - values/host-routing.yaml.gotmpl
+    # CoreDNS reloads its Corefile, not imported files. Restart it when the rewrite changes.
+    hooks:
+      - events: ["postsync"]
+        showlogs: true
+        command: sh
+        args:
+          - -c
+          - |
+            v=$(kubectl -n kube-system get cm coredns-custom -o jsonpath='{.metadata.resourceVersion}')
+            seen=$(kubectl -n kube-system get deploy coredns -o jsonpath='{.metadata.annotations.dataworks/coredns-custom}')
+            [ "$v" = "$seen" ] && exit 0
+            kubectl -n kube-system rollout restart deploy/coredns
+            kubectl -n kube-system annotate deploy coredns --overwrite "dataworks/coredns-custom=$v"
+            kubectl -n kube-system rollout status deploy/coredns --timeout=120s
 
   - name: seaweedfs
     namespace: core
@@ -45,7 +59,7 @@ releases:
     values:
       - values/seaweedfs.yaml.gotmpl
     needs:
-      - s3-routing
+      - host-routing
 
   - name: postgres
     namespace: core

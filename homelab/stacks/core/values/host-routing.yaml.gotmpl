@@ -1,0 +1,4 @@
+hosts:
+  - {{ .Values.domains.s3 }}
+  - {{ .Values.domains.polaris }}
+ingressClassName: {{ .Values.ingress.className | quote }}

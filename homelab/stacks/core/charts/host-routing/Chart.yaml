@@ -1,0 +1,4 @@
+apiVersion: v2
+name: host-routing
+description: Public hostnames that pods also use, resolved to Traefik in-cluster, with real certificates.
+version: 0.1.0

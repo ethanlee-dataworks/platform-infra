@@ -63,12 +63,18 @@ resources:
 ingress:
   enabled: true
   className: {{ .Values.ingress.className | quote }}
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
   hosts:
     - host: {{ .Values.domains.polaris | quote }}
       paths:
         - path: /
           pathType: Prefix
-  tls: []
+  # Pods reach the same hostname over HTTPS through Traefik (host-routing chart).
+  tls:
+    - hosts:
+        - {{ .Values.domains.polaris | quote }}
+      secretName: polaris-tls
 
 # The console calls the API from the browser.
 cors:

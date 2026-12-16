@@ -18,8 +18,9 @@ ingress:
 # External hostnames, reached through the ingress.
 domains:
   airflow: airflow-dev.example.com
-  # S3 API. In-cluster lookups are rewritten to Traefik (s3-routing chart).
+  # S3 API. In-cluster lookups are rewritten to Traefik (host-routing chart).
   s3: s3-dev.example.com
+  # Iceberg REST catalog, OAuth2. Pods use this name too (host-routing chart).
   polaris: polaris-dev.example.com
   # Polaris Console (web UI). Logs in with a Polaris client id and secret.
   polarisConsole: polaris-console-dev.example.com
