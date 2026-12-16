@@ -26,8 +26,10 @@ ports:
       tls:
         enabled: true
 
+# LoadBalancer (k3s svclb) binds node port 80, where cloudflared on the host sends *.revelly.io.
 service:
-  type: ClusterIP
+  spec:
+    type: LoadBalancer
 
 resources:
   requests:

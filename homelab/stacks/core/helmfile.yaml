@@ -50,7 +50,7 @@ releases:
   - name: postgres
     namespace: core
     chart: cnpg/cluster
-    version: 0.8.0
+    version: 0.9.0
     values:
       - values/postgres.yaml.gotmpl
     # `wait: true` does nothing here: this release only creates a CNPG `Cluster` CR,
