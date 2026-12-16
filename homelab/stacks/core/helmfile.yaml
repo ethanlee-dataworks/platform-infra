@@ -8,17 +8,14 @@ environments:
 
 ---
 
-# Tier 1 — state. MinIO, PostgreSQL, Polaris. This stack is never toggled: a
-# destroy here loses the lakehouse. Engines and UIs that read it live in
-# stacks/workloads/ and toggle freely.
+# Tier 1: state. SeaweedFS, PostgreSQL, Polaris. Never toggled: a destroy here loses
+# the lakehouse.
 #
-# Credentials come from the postgres-app and minio-root Secrets that
-# `mise run secrets:sync` builds from .env; the charts adopt them by name. No
-# password is declared here or anywhere in the repo.
+# Credentials come from Secrets that `mise run secrets:sync` builds from .env; the
+# charts read them by name. No password is declared in this repo.
 #
-# helmDefaults is declared per stack: sub-helmfiles do not inherit it from the root.
-# wait: true is what makes `needs:` mean "ready", not merely "installed" — without
-# it Polaris would start against a PostgreSQL that has not accepted connections yet.
+# helmDefaults is per stack: sub-helmfiles do not inherit it. wait: true makes
+# `needs:` mean "ready", not merely "installed".
 helmDefaults:
   createNamespace: false
   wait: true
@@ -26,20 +23,29 @@ helmDefaults:
   atomic: true
 
 repositories:
-  - name: minio
-    url: https://charts.min.io/
+  - name: seaweedfs
+    url: https://seaweedfs.github.io/seaweedfs/helm
   - name: polaris
     url: https://downloads.apache.org/polaris/helm-chart
   - name: cnpg
     url: https://cloudnative-pg.github.io/charts
 
 releases:
-  - name: minio
+  # CoreDNS rewrite and the Let's Encrypt issuer for the S3 hostname.
+  - name: s3-routing
     namespace: core
-    chart: minio/minio
-    version: 5.4.0
+    chart: ./charts/s3-routing
     values:
-      - values/minio.yaml.gotmpl
+      - values/s3-routing.yaml.gotmpl
+
+  - name: seaweedfs
+    namespace: core
+    chart: seaweedfs/seaweedfs
+    version: 4.58.0
+    values:
+      - values/seaweedfs.yaml.gotmpl
+    needs:
+      - s3-routing
 
   - name: postgres
     namespace: core
@@ -47,8 +53,6 @@ releases:
     version: 0.8.0
     values:
       - values/postgres.yaml.gotmpl
-    needs:
-      - minio
     # `wait: true` does nothing here: this release only creates a CNPG `Cluster` CR,
     # and helm's --wait watches Deployments/StatefulSets/Pods the release owns — there
     # are none. helm returns in ~2s while the operator provisions the DB over minutes,
@@ -67,11 +71,28 @@ releases:
           - core
           - --timeout=900s
 
+  - name: polaris-bootstrap
+    namespace: core
+    chart: ./charts/polaris-bootstrap
+    values:
+      - values/polaris-bootstrap.yaml.gotmpl
+    needs:
+      - postgres
+
   - name: polaris
     namespace: core
     chart: polaris/polaris
-    version: 1.6.0
+    version: 1.9.1
     values:
       - values/polaris.yaml.gotmpl
     needs:
-      - postgres
+      - polaris-bootstrap
+      - seaweedfs
+
+  - name: polaris-setup
+    namespace: core
+    chart: ./charts/polaris-setup
+    values:
+      - values/polaris-setup.yaml.gotmpl
+    needs:
+      - polaris

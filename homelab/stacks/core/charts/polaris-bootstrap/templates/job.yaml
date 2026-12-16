@@ -1,0 +1,39 @@
+# Skips a realm that is already bootstrapped, so it is safe on every upgrade.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: polaris-bootstrap
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: {{ .Values.image }}
+          args:
+            - bootstrap
+            - --realm={{ .Values.realm }}
+            - --credential={{ .Values.realm }},root,$(ROOT_CLIENT_SECRET)
+          env:
+            - name: POLARIS_PERSISTENCE_TYPE
+              value: relational-jdbc
+            - name: POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE
+              value: postgresql
+            - name: QUARKUS_DATASOURCE_JDBC_URL
+              value: {{ required "jdbcUrl is required" .Values.jdbcUrl | quote }}
+            # Default schema POLARIS_SCHEMA is never created.
+            - name: QUARKUS_DATASOURCE_JDBC_ADDITIONAL_JDBC_PROPERTIES_CURRENTSCHEMA
+              value: public
+            - name: QUARKUS_DATASOURCE_USERNAME
+              valueFrom: { secretKeyRef: { name: postgres-app, key: username } }
+            - name: QUARKUS_DATASOURCE_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-app, key: password } }
+            - name: ROOT_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: polaris-root, key: clientSecret } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }

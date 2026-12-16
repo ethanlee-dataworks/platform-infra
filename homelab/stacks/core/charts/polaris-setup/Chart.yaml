@@ -1,0 +1,4 @@
+apiVersion: v2
+name: polaris-setup
+description: Catalogs, principals and grants, applied with the official Polaris CLI.
+version: 0.1.0

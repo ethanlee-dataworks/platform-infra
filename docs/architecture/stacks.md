@@ -6,10 +6,10 @@
 
 Three separate concerns, often collapsed into one:
 
-| Axis        | What it is                  | How many            |
-| ----------- | --------------------------- | ------------------- |
-| Folder      | code layout under `stacks/` | few                 |
-| Namespace   | quota, RBAC, blast radius   | one per domain      |
+| Axis        | What it is                  | How many                  |
+| ----------- | --------------------------- | ------------------------- |
+| Folder      | code layout under `stacks/` | few                       |
+| Namespace   | quota, RBAC, blast radius   | one per domain            |
 | Deploy unit | what you actually toggle    | a stack, or a combination |
 
 A folder is not a toggle. Toggling happens per stack (`up`/`down --stack`), so adding a tool usually means one more release in a folder that already exists — not a new folder.
@@ -32,7 +32,7 @@ Operators live in tier 0, their custom resources in tier 2. Strimzi is tier 0; t
 | --- | --- | --- | --- |
 | `platform` | `platform` | 0 | Traefik, namespaces + ResourceQuota + LimitRange, RBAC, snapshot-controller, and every operator: CNPG, Spark, Strimzi, Flink, StarRocks |
 | `observability` | `observability` | 0 | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs |
-| `core` | `core` | 1 | MinIO, CNPG `Cluster`, Polaris |
+| `core` | `core` | 1 | SeaweedFS (S3 + STS), CNPG `Cluster`, Polaris, S3 hostname routing |
 | `workloads/orchestration` | `orchestration` | 2 | Airflow |
 | `workloads/compute` | `compute` | 2 | Trino, StarRocks, Spark driver RBAC + demo `SparkApplication`s |
 | `workloads/stream` | `stream` | 2 | Kafka (Strimzi CR), kafka-ui, Kafka Connect |
@@ -61,10 +61,10 @@ Tier 0 stays up. A demo is just a set of tier-2 stacks brought up together on to
 ```
 platform                     tier 0 — everything needs the CRDs
     ├── observability        tier 0
-    └── core                 tier 1 — MinIO, PostgreSQL, Polaris
+    └── core                 tier 1 — SeaweedFS, PostgreSQL, Polaris
             ├── orchestration
             ├── compute      Polaris is required to read Iceberg
-            ├── ml           MLflow needs PostgreSQL + MinIO
+            ├── ml           MLflow needs PostgreSQL + SeaweedFS
             ├── governance   OpenMetadata needs PostgreSQL
             └── stream       no hard dep on core; competes for RAM
 ```
@@ -72,7 +72,8 @@ platform                     tier 0 — everything needs the CRDs
 Inside `core`, helmfile `needs:` order:
 
 ```
-MinIO → PostgreSQL → Polaris
+s3-routing → SeaweedFS
+PostgreSQL → polaris-bootstrap → Polaris (+ SeaweedFS) → polaris-setup
 ```
 
 `needs:` only resolves **within one state file**. Sub-helmfiles listed under `helmfiles:` run in listed order with no dependency graph between them, so ordering across stacks is the caller's job. That is what `up`'s tier ordering does — it sorts a comma-separated `--stack` list into tier order and blocks a tier-2 apply when platform or core is missing.
@@ -85,7 +86,7 @@ MinIO → PostgreSQL → Polaris
 | ------------------------------------------------ | ------------------------------------------------------------ |
 | `mise run bootstrap`                             | helm-diff plugin, once per machine                           |
 | `mise run up --stack platform`                   | tier 0 — run first, leave it up                              |
-| `mise run up --stack core`                       | tier 1 — MinIO, PostgreSQL, Polaris                          |
+| `mise run up --stack core`                       | tier 1 — SeaweedFS, PostgreSQL, Polaris                      |
 | `mise run up --stack core,orchestration,compute` | a demo — brought up in tier order                            |
 | `mise run down --stack <name>[,<name>]`          | `helmfile destroy`; namespace and PVCs stay                  |
 | `mise run down --stack <name> --purge`           | destroy, then delete the namespace — PVCs go with it         |
@@ -93,7 +94,7 @@ MinIO → PostgreSQL → Polaris
 | `mise run diff` / `status`                       | inspect before and after                                     |
 | `mise run secrets:show <name>`                   | print a generated credential                                 |
 
-`down --stack core --purge` deletes the lakehouse — MinIO objects and the Postgres PVC. Nothing in this repo backs them up. Use it when you mean it.
+`down --stack core --purge` deletes the lakehouse — SeaweedFS objects and the Postgres PVC. Nothing in this repo backs them up. Use it when you mean it.
 
 Check pods after each step: `kubectl get pods -n <ns>`.
 
@@ -109,7 +110,7 @@ Fresh k3s after reinstall was **931 MiB** (2026-07-20, measured). Everything els
 | platform            | ~1.0     | Traefik plus five operators                       |
 | observability       | ~1.5     |                                                   |
 | **tier 0 resident** | **~3.5** |                                                   |
-| core                | ~4       | MinIO + PostgreSQL + Polaris, idle                |
+| core                | ~4       | SeaweedFS + PostgreSQL + Polaris, idle            |
 | orchestration       | ~2       | scheduler + triggerer + webserver                 |
 | compute             | ~1.5     | Trino coordinator + one worker, before Spark jobs |
 | stream              | ~1.5     | single-broker KRaft Kafka                         |
@@ -132,12 +133,12 @@ Polaris and OpenMetadata are both called catalogs and land in different tiers. P
 
 **One StorageClass: `local-path`, RWO only.** A chart defaulting to `ReadWriteMany` leaves its PVC Pending forever and the pod never starts. Override `accessModes` to `ReadWriteOnce`. On a single node that costs nothing — RWO restricts a volume to one _node_, not one pod, so co-located pods still share it.
 
-**Credentials come from `.env`, not from the charts.** `mise run secrets:sync` reads `.env` (gitignored) and writes the Secrets each namespace needs — `core` and `orchestration` both get `postgres-app` and `minio-root`, `orchestration` also gets the Airflow accounts. The charts adopt them by name: CNPG via `initdb.secret.name`, MinIO via `existingSecret`, Airflow's create-user job via env. `up --stack core` and `up --stack orchestration` run `secrets:sync` first, so the Secrets exist before the charts that need them. No password is in the repo or in a rendered manifest.
+**Credentials come from `.env`, not from the charts.** `mise run secrets:sync` reads `.env` (gitignored) and writes the Secrets each namespace needs — `postgres-app` in `core` and `orchestration`, SeaweedFS's IAM file (`stacks/core/seaweedfs-iam.json` filled from `.env`) and Polaris's root, principal, storage and token keys in `core`, the Airflow accounts and log-bucket key in `orchestration`. The charts adopt them by name. `up --stack core` and `up --stack orchestration` run `secrets:sync` first, so the Secrets exist before the charts that need them. No password is in the repo or in a rendered manifest.
 
 Two things to know:
 
 - **The PostgreSQL username is fixed to `app`**, not set in `.env`. It has to equal the database owner CNPG creates (`initdb.owner: app`); a mismatch bootstraps a role nobody can log in as.
-- **Changing the postgres password needs a core recreate.** `initdb` only runs on first bootstrap, so editing `.env` and re-syncing updates the Secret but not the live role. `down --stack core` (which garbage-collects the PVC) then `up --stack core` re-bootstraps with the new password. MinIO and Airflow pick up a changed password on their next apply — only postgres needs the recreate.
+- **Changing the postgres password needs a core recreate.** `initdb` only runs on first bootstrap, so editing `.env` and re-syncing updates the Secret but not the live role. `down --stack core` (which garbage-collects the PVC) then `up --stack core` re-bootstraps with the new password. SeaweedFS and Airflow pick up changed keys on their next apply — only postgres needs the recreate.
 
 **Airflow memory.** Scheduler growth is usually the DAG parsing loop rather than a leak in Airflow. Run the standalone dag-processor so parsing is isolated and restartable, raise `min_file_process_interval` well above its 30s default, and set explicit memory limits on scheduler and triggerer. On a single node an unbounded leak evicts its neighbours.
 
@@ -147,7 +148,9 @@ Two things to know:
 
 **OpenMetadata needs OpenSearch.** Point its metadata DB at the `core` CNPG cluster; only OpenSearch has to be new.
 
-**Don't write logs or artifacts into the warehouse bucket.** MinIO serves three, named in `environments/<env>.yaml` as `minio.warehouseBucket`, `logsBucket` and `artifactsBucket`. Quotas and expiry rules are per-bucket with no prefix equivalent, so a shared bucket means runaway task logs fill the one PVC, MinIO goes read-only, and the warehouse stops accepting writes. Split by lifecycle only — raw/refined/mart remain prefixes inside the warehouse.
+**Don't write logs into the warehouse bucket.** SeaweedFS serves three, named in `environments/<env>.yaml` under `seaweedfs:`: landing (raw files), warehouse (Iceberg tables, reached only through Polaris) and logs. Keys and expiry rules are per bucket. bronze/silver/gold are Polaris catalogs, placed as prefixes in the warehouse.
+
+**One S3 hostname everywhere.** Polaris hands clients a single endpoint (`https://<domains.s3>`). Outside, it resolves through Cloudflare; inside, the `s3-routing` chart rewrites it in CoreDNS to Traefik, which serves a Let's Encrypt certificate (HTTP-01 through the tunnel). Polaris itself talks to SeaweedFS's in-cluster service directly.
 
 **Addresses and bucket names live in `environments/<env>.yaml`, not in values files.** A values file describes how a fact reaches a chart; the fact itself is declared once. `endpoints.postgres` is read by Polaris, Airflow and later MLflow — three hardcoded copies would be three chances to miss one.
 

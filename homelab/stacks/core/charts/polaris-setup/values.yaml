@@ -1,0 +1,10 @@
+cliVersion: 1.9.1
+polarisUrl: http://polaris.core.svc.cluster.local:8181
+realm: POLARIS
+warehouseBucket: ""
+storageRoleArn: arn:aws:iam::000000000000:role/polaris-vended
+storageRegion: us-east-1
+# Handed to clients in vended config.
+s3Endpoint: ""
+# Used by Polaris itself (STS, metadata reads).
+s3EndpointInternal: ""

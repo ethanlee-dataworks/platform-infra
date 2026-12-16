@@ -1,14 +1,28 @@
-# Apache Polaris — JDBC persistence on CNPG. Address comes from
-# environments/<env>.yaml `endpoints.postgres`, not hardcoded here.
-# Credentials come from the operator-managed postgres-app secret (username/password keys).
+# Apache Polaris on CNPG. Tables and the root principal come from the polaris-bootstrap
+# release; catalogs and principals from polaris-setup.
 
 replicaCount: 1
 
 image:
+  tag: 1.9.1
   pullPolicy: IfNotPresent
+
+realmContext:
+  realms: [POLARIS]
 
 persistence:
   type: relational-jdbc
+  relationalJdbc:
+    # The 1.6 tables stay in polaris_schema; 1.9 starts clean in public.
+    additionalProperties:
+      currentSchema: public
+
+# Stable token signing key, so restarts don't invalidate issued tokens.
+authentication:
+  tokenBroker:
+    type: symmetric-key
+    secret:
+      name: polaris-token-key
 
 extraEnv:
   - name: QUARKUS_DATASOURCE_JDBC_URL
@@ -23,6 +37,19 @@ extraEnv:
       secretKeyRef:
         name: postgres-app
         key: password
+  # SeaweedFS key that can only assume the vending role.
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: polaris-storage
+        key: accessKey
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: polaris-storage
+        key: secretKey
+  - name: AWS_REGION
+    value: us-east-1
 
 resources:
   requests:
@@ -32,8 +59,16 @@ resources:
     cpu: "1"
     memory: 1Gi
 
+# REST catalog API (8181) is public behind OAuth2. The management port (8182) is not exposed.
 ingress:
-  enabled: false
+  enabled: true
+  className: {{ .Values.ingress.className | quote }}
+  hosts:
+    - host: {{ .Values.domains.polaris | quote }}
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
 
 service:
   type: ClusterIP

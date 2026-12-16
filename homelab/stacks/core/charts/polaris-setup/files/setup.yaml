@@ -1,0 +1,72 @@
+# Applied by `polaris setup apply`. ${VAR}s come from the container env.
+principal_roles:
+  - spark
+  - reader
+
+principals:
+  spark:
+    roles: [spark]
+  # Read-only, for other envs (local) reading this one.
+  reader:
+    roles: [reader]
+
+catalogs:
+  - name: bronze
+    type: internal
+    storage_type: s3
+    default_base_location: s3://${WAREHOUSE_BUCKET}/bronze
+    role_arn: ${STORAGE_ROLE_ARN}
+    region: ${STORAGE_REGION}
+    endpoint: ${S3_ENDPOINT}
+    endpoint_internal: ${S3_ENDPOINT_INTERNAL}
+    sts_endpoint: ${S3_ENDPOINT_INTERNAL}
+    path_style_access: true
+    roles:
+      bronze_writer:
+        assign_to: [spark]
+        privileges:
+          catalog: [CATALOG_MANAGE_CONTENT, TABLE_WRITE_DATA]
+      bronze_reader:
+        assign_to: [reader]
+        privileges:
+          catalog: [NAMESPACE_LIST, NAMESPACE_READ_PROPERTIES, TABLE_LIST, TABLE_READ_DATA]
+
+  - name: silver
+    type: internal
+    storage_type: s3
+    default_base_location: s3://${WAREHOUSE_BUCKET}/silver
+    role_arn: ${STORAGE_ROLE_ARN}
+    region: ${STORAGE_REGION}
+    endpoint: ${S3_ENDPOINT}
+    endpoint_internal: ${S3_ENDPOINT_INTERNAL}
+    sts_endpoint: ${S3_ENDPOINT_INTERNAL}
+    path_style_access: true
+    roles:
+      silver_writer:
+        assign_to: [spark]
+        privileges:
+          catalog: [CATALOG_MANAGE_CONTENT, TABLE_WRITE_DATA]
+      silver_reader:
+        assign_to: [reader]
+        privileges:
+          catalog: [NAMESPACE_LIST, NAMESPACE_READ_PROPERTIES, TABLE_LIST, TABLE_READ_DATA]
+
+  - name: gold
+    type: internal
+    storage_type: s3
+    default_base_location: s3://${WAREHOUSE_BUCKET}/gold
+    role_arn: ${STORAGE_ROLE_ARN}
+    region: ${STORAGE_REGION}
+    endpoint: ${S3_ENDPOINT}
+    endpoint_internal: ${S3_ENDPOINT_INTERNAL}
+    sts_endpoint: ${S3_ENDPOINT_INTERNAL}
+    path_style_access: true
+    roles:
+      gold_writer:
+        assign_to: [spark]
+        privileges:
+          catalog: [CATALOG_MANAGE_CONTENT, TABLE_WRITE_DATA]
+      gold_reader:
+        assign_to: [reader]
+        privileges:
+          catalog: [NAMESPACE_LIST, NAMESPACE_READ_PROPERTIES, TABLE_LIST, TABLE_READ_DATA]

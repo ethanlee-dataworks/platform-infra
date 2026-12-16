@@ -26,7 +26,7 @@ flowchart TB
     end
     subgraph T1["Tier 1 · core — always on (state)"]
         direction LR
-        MINIO["MinIO<br/>object store"]
+        S3["SeaweedFS<br/>object store + STS"]
         PG["PostgreSQL<br/>(CNPG)"]
         POL["Polaris<br/>Iceberg catalog"]
     end
@@ -46,12 +46,12 @@ flowchart TB
     class T2 toggle
 ```
 
-A batch pipeline exercises the whole stack: Airflow orchestrates a Spark job that writes an Iceberg table to MinIO, registers it in Polaris, and Trino queries it back.
+A batch pipeline exercises the whole stack: Airflow orchestrates a Spark job that writes an Iceberg table to SeaweedFS through Polaris. Engines hold no storage key for tables; Polaris vends short-lived, table-scoped keys from SeaweedFS STS.
 
 ```mermaid
 flowchart LR
     AF["Airflow<br/><i>orchestration</i>"] -->|submits| SP["SparkApplication<br/><i>compute</i>"]
-    SP -->|writes Iceberg| S3["MinIO<br/><i>core</i>"]
+    SP -->|writes Iceberg| S3["SeaweedFS<br/><i>core</i>"]
     SP -->|registers table| POL["Polaris<br/><i>core</i>"]
     TR["Trino<br/><i>compute</i>"] -->|reads catalog| POL
     TR -->|reads data| S3
@@ -65,7 +65,7 @@ Tiers, namespaces, profiles, the memory budget and where-to-put-something rules:
 | ------------------------- | ---- | ---------------------------------------------------------- | ------- |
 | `platform`                | 0    | Traefik, cert-manager, namespaces + quotas, every operator | ✅      |
 | `observability`           | 0    | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs           | planned |
-| `core`                    | 1    | MinIO, PostgreSQL (CNPG), Polaris                          | ✅      |
+| `core`                    | 1    | SeaweedFS, PostgreSQL (CNPG), Polaris                      | ✅      |
 | `workloads/orchestration` | 2    | Airflow                                                    | ✅      |
 | `workloads/compute`       | 2    | Spark, Trino                                               | planned |
 | `workloads/stream`        | 2    | Kafka, Flink, kafka-ui                                     | planned |
@@ -90,13 +90,13 @@ cp .env.example .env                                     # fill in the passwords
 $EDITOR environments/homelab.yaml .env
 ```
 
-`homelab/environments/<env>.yaml` holds everything cluster-specific — storage class, ingress host suffix, MinIO bucket names, endpoints, and per-stack sizing. See [homelab/environments/example.yaml](homelab/environments/example.yaml).
+`homelab/environments/<env>.yaml` holds everything cluster-specific — storage class, ingress host suffix, bucket names, endpoints, and per-stack sizing. See [homelab/environments/example.yaml](homelab/environments/example.yaml).
 
 Then, from `homelab/`, bring up the stacks in tier order:
 
 ```bash
 mise run up --stack platform   # tier 0 — namespaces, quotas, Traefik, operators
-mise run up --stack core       # tier 1 — MinIO, PostgreSQL, Polaris
+mise run up --stack core       # tier 1 — SeaweedFS, PostgreSQL, Polaris
 mise run up --stack orchestration   # tier 2 — Airflow (toggle)
 ```
 
@@ -120,7 +120,7 @@ platform-infra/
 │   └── stacks/
 │       ├── platform/             # always on — ingress, quotas, every operator
 │       ├── observability/        # always on
-│       ├── core/                 # always on — MinIO, PostgreSQL, Polaris
+│       ├── core/                 # always on — SeaweedFS, PostgreSQL, Polaris
 │       └── workloads/{orchestration,compute,stream,ml,governance}/   # toggled
 └── docs/architecture/stacks.md
 ```

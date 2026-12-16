@@ -1,0 +1,3 @@
+warehouseBucket: {{ .Values.seaweedfs.warehouseBucket | quote }}
+s3Endpoint: https://{{ .Values.domains.s3 }}
+s3EndpointInternal: {{ .Values.endpoints.s3 | quote }}

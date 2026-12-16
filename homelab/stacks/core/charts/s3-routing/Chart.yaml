@@ -1,0 +1,4 @@
+apiVersion: v2
+name: s3-routing
+description: One S3 hostname inside and outside the cluster, with a real certificate.
+version: 0.1.0

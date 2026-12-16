@@ -1,0 +1,45 @@
+# Single pod running master, volume, filer and the S3 gateway (with STS).
+master:
+  enabled: false
+volume:
+  enabled: false
+filer:
+  enabled: false
+
+allInOne:
+  enabled: true
+  # Same file as -s3.config: identities plus the STS roles Polaris assumes.
+  extraArgs:
+    - -s3.iam.config=/etc/sw/s3/seaweedfs_s3_config
+    - -s3.iam.readOnly=false
+  s3:
+    enabled: true
+    enableAuth: true
+    # Built from .env by `mise run secrets:sync` (stacks/core/seaweedfs-iam.json).
+    existingConfigSecret: seaweedfs-s3-config
+    createBuckets:
+      - name: {{ .Values.seaweedfs.landingBucket | quote }}
+      - name: {{ .Values.seaweedfs.warehouseBucket | quote }}
+      - name: {{ .Values.seaweedfs.logsBucket | quote }}
+  data:
+    type: persistentVolumeClaim
+    size: {{ .Values.sizing.core.seaweedfsPvc | quote }}
+    storageClass: {{ .Values.cluster.storageClass | quote }}
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+s3:
+  ingress:
+    enabled: true
+    className: {{ .Values.ingress.className | quote }}
+    host: {{ .Values.domains.s3 | quote }}
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt
+    tls:
+      - hosts:
+          - {{ .Values.domains.s3 | quote }}
+        secretName: s3-tls

@@ -25,7 +25,7 @@ spec:
     requests.memory: 3Gi
     limits.memory: 6Gi
 ---
-# MinIO + PostgreSQL + Polaris. Smaller than the old `data` quota because Airflow
+# SeaweedFS + PostgreSQL + Polaris. Smaller than the old `data` quota because Airflow
 # moved out to orchestration.
 apiVersion: v1
 kind: ResourceQuota

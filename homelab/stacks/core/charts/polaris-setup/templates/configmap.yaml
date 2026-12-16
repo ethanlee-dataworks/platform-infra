@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: polaris-setup
+data:
+  setup.yaml: |-
+{{ .Files.Get "files/setup.yaml" | indent 4 }}
+  apply.sh: |-
+{{ .Files.Get "files/apply.sh" | indent 4 }}

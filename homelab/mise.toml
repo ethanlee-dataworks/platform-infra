@@ -87,8 +87,8 @@ for s in $order; do
       helmfile -f "$f" -e "$env" apply
       ;;
     core|orchestration)
-      # These namespaces adopt the postgres-app / minio-root / airflow-* Secrets, which
-      # must exist before the charts install. secrets:sync is idempotent.
+      # These namespaces adopt Secrets from secrets:sync, which must exist before the
+      # charts install. secrets:sync is idempotent.
       mise run secrets:sync
       helmfile -f "$f" -e "$env" apply
       ;;
@@ -104,7 +104,7 @@ description = "Destroy stack(s) (helmfile destroy). --stack all = every tier-2 s
 usage = '''
 flag "-s --stack <stack>" help="stack(s) to destroy, comma-separated, or 'all' for every tier-2 stack"
 flag "-e --env <env>" help="helmfile environment (default: homelab)"
-flag "--purge" help="Also delete the namespace — this deletes PVCs (MinIO objects, the Postgres PVC)"
+flag "--purge" help="Also delete the namespace — this deletes PVCs (SeaweedFS objects, the Postgres PVC)"
 '''
 # `core` holds the lakehouse and `platform` owns every operator CRD; nothing here backs
 # them up, so `all` never touches them — name them explicitly to tear them down.
@@ -152,28 +152,34 @@ run = 'helmfile -f helmfile.yaml -e "${usage_env:-homelab}" template'
 
 [tasks."secrets:sync"]
 description = "Create cluster Secrets from .env (up runs it first for core / orchestration)"
-# The one place credentials enter the cluster. Reads .env (never committed) and writes
-# Secrets the charts adopt by name: CNPG via initdb.secret.name, MinIO via existingSecret,
-# Airflow's create-user job via env. No password lands in git or in rendered YAML.
+# The one place credentials enter the cluster. Charts read the Secrets by name.
 run = '''
 set -eu
-cd "$(git rev-parse --show-toplevel)"
 [ -f .env ] || { echo "no .env — copy .env.example to .env and fill it in" >&2; exit 1; }
 set -a; . ./.env; set +a
 
-: "${POSTGRES_APP_PASSWORD:?set in .env}"
-: "${MINIO_ROOT_USER:?set in .env}"         "${MINIO_ROOT_PASSWORD:?set in .env}"
-: "${AIRFLOW_ADMIN_USERNAME:?set in .env}"  "${AIRFLOW_ADMIN_PASSWORD:?set in .env}"
-: "${AIRFLOW_VIEWER_USERNAME:?set in .env}" "${AIRFLOW_VIEWER_PASSWORD:?set in .env}"
+for v in POSTGRES_APP_PASSWORD AIRFLOW_ADMIN_USERNAME AIRFLOW_ADMIN_PASSWORD \
+  AIRFLOW_VIEWER_USERNAME AIRFLOW_VIEWER_PASSWORD \
+  SEAWEEDFS_ADMIN_ACCESS_KEY SEAWEEDFS_ADMIN_SECRET_KEY \
+  SEAWEEDFS_POLARIS_ACCESS_KEY SEAWEEDFS_POLARIS_SECRET_KEY \
+  SEAWEEDFS_SPARK_FILES_ACCESS_KEY SEAWEEDFS_SPARK_FILES_SECRET_KEY \
+  SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY SEAWEEDFS_STS_SIGNING_KEY \
+  POLARIS_ROOT_CLIENT_SECRET POLARIS_TOKEN_KEY \
+  POLARIS_SPARK_CLIENT_ID POLARIS_SPARK_CLIENT_SECRET \
+  POLARIS_READER_CLIENT_ID POLARIS_READER_CLIENT_SECRET; do
+  eval "[ -n \"\${$v:-}\" ]" || { echo "set $v in .env" >&2; exit 1; }
+done
 
-# The PostgreSQL username must equal the database owner CNPG creates (initdb.owner: app),
-# so it is fixed here rather than read from .env — a mismatch bootstraps a role no one can
-# log in as.
+# Must equal the database owner CNPG creates (initdb.owner: app).
 POSTGRES_APP_USER=app
 
-# apply, not create: a running CNPG operator owns postgres-app and recreates it within a
-# second, so `create` fails "already exists". A Secret's type is immutable, so it must be
-# set to match what already exists (postgres-app is basic-auth everywhere).
+# Bucket names for the IAM template come from the environment file.
+env_file="environments/${HELMFILE_ENV:-homelab}.yaml"
+bucket() { sed -n "s/^  $1: *//p" "$env_file"; }
+export LANDING_BUCKET="$(bucket landingBucket)" WAREHOUSE_BUCKET="$(bucket warehouseBucket)" LOGS_BUCKET="$(bucket logsBucket)"
+
+# apply, not create: CNPG owns postgres-app and recreates it within a second. A
+# Secret's type is immutable, so it must match what exists (basic-auth for postgres-app).
 sync_secret() {  # ns name secret-type key=val...
   ns="$1"; name="$2"; stype="$3"; shift 3
   kubectl get namespace "$ns" >/dev/null 2>&1 || {
@@ -188,14 +194,27 @@ sync_secret() {  # ns name secret-type key=val...
 for ns in core orchestration; do
   sync_secret "$ns" postgres-app kubernetes.io/basic-auth \
     "username=$POSTGRES_APP_USER" "password=$POSTGRES_APP_PASSWORD"
-  sync_secret "$ns" minio-root Opaque \
-    "rootUser=$MINIO_ROOT_USER" "rootPassword=$MINIO_ROOT_PASSWORD"
 done
+
+iam=$(python3 -c 'import os, sys; s = os.path.expandvars(open(sys.argv[1]).read()); assert "${" not in s, "unset variable in IAM template"; print(s)' stacks/core/seaweedfs-iam.json)
+kubectl create secret generic seaweedfs-s3-config -n core --from-literal=seaweedfs_s3_config="$iam" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+echo "  core/seaweedfs-s3-config"
+
+sync_secret core polaris-storage Opaque \
+  "accessKey=$SEAWEEDFS_POLARIS_ACCESS_KEY" "secretKey=$SEAWEEDFS_POLARIS_SECRET_KEY"
+sync_secret core polaris-token-key Opaque "symmetric.key=$POLARIS_TOKEN_KEY"
+sync_secret core polaris-root Opaque "clientSecret=$POLARIS_ROOT_CLIENT_SECRET"
+sync_secret core polaris-principals Opaque \
+  "sparkClientId=$POLARIS_SPARK_CLIENT_ID" "sparkClientSecret=$POLARIS_SPARK_CLIENT_SECRET" \
+  "readerClientId=$POLARIS_READER_CLIENT_ID" "readerClientSecret=$POLARIS_READER_CLIENT_SECRET"
 
 sync_secret orchestration airflow-admin Opaque \
   "username=$AIRFLOW_ADMIN_USERNAME" "password=$AIRFLOW_ADMIN_PASSWORD"
 sync_secret orchestration airflow-viewer Opaque \
   "username=$AIRFLOW_VIEWER_USERNAME" "password=$AIRFLOW_VIEWER_PASSWORD"
+sync_secret orchestration airflow-logs-s3 Opaque \
+  "accessKey=$SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY" "secretKey=$SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY"
 
 echo "synced."
 '''
@@ -203,7 +222,7 @@ echo "synced."
 [tasks."secrets:show"]
 description = "Print the credentials in a cluster Secret (they live only in the cluster)"
 usage = '''
-arg "<name>" help="secret name, e.g. postgres-app, minio-root, airflow-admin"
+arg "<name>" help="secret name, e.g. postgres-app, polaris-root, airflow-admin"
 flag "-n --namespace <namespace>" help="namespace holding the secret (default: core)"
 '''
 # jq, not `-o go-template`: mise renders task scripts as templates first, so a go-template's

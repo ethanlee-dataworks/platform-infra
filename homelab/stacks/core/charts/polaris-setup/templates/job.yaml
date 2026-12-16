@@ -1,0 +1,47 @@
+# Idempotent: setup apply skips what exists. Reruns whenever this release changes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: polaris-setup
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  template:
+    metadata:
+      annotations:
+        checksum/files: {{ (print (.Files.Get "files/setup.yaml") (.Files.Get "files/apply.sh")) | sha256sum }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: setup
+          image: python:3.12-slim
+          command: ["/bin/sh", "/setup/apply.sh"]
+          env:
+            - { name: CLI_VERSION, value: {{ .Values.cliVersion | quote }} }
+            - { name: POLARIS_URL, value: {{ .Values.polarisUrl | quote }} }
+            - { name: POLARIS_REALM, value: {{ .Values.realm | quote }} }
+            - { name: WAREHOUSE_BUCKET, value: {{ required "warehouseBucket is required" .Values.warehouseBucket | quote }} }
+            - { name: STORAGE_ROLE_ARN, value: {{ .Values.storageRoleArn | quote }} }
+            - { name: STORAGE_REGION, value: {{ .Values.storageRegion | quote }} }
+            - { name: S3_ENDPOINT, value: {{ required "s3Endpoint is required" .Values.s3Endpoint | quote }} }
+            - { name: S3_ENDPOINT_INTERNAL, value: {{ required "s3EndpointInternal is required" .Values.s3EndpointInternal | quote }} }
+            - name: ROOT_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: polaris-root, key: clientSecret } }
+            - name: SPARK_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: sparkClientId } }
+            - name: SPARK_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: sparkClientSecret } }
+            - name: READER_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: readerClientId } }
+            - name: READER_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: readerClientSecret } }
+          volumeMounts:
+            - { name: setup, mountPath: /setup }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: setup
+          configMap: { name: polaris-setup }

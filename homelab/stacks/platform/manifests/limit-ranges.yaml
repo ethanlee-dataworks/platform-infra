@@ -5,7 +5,7 @@
 # container to declare limits. Pods that declare neither are rejected outright.
 #
 # Our own values files set resources, but charts also create pods we do not
-# control: MinIO's bucket-creation job, Airflow's run-airflow-migrations job, and
+# control: SeaweedFS's bucket-creation job, Airflow's run-airflow-migrations job, and
 # above all the task pods the KubernetesExecutor spawns at runtime. Without these
 # defaults those pods never schedule.
 #

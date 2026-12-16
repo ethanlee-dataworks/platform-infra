@@ -1,0 +1,56 @@
+{
+  "identities": [
+    {
+      "name": "admin",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_ADMIN_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_ADMIN_SECRET_KEY}" }],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    },
+    {
+      "name": "polaris",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_POLARIS_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_POLARIS_SECRET_KEY}" }],
+      "actions": []
+    },
+    {
+      "name": "spark-files",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_SPARK_FILES_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_SPARK_FILES_SECRET_KEY}" }],
+      "actions": ["Read:${LANDING_BUCKET}", "List:${LANDING_BUCKET}", "Read:${LOGS_BUCKET}", "List:${LOGS_BUCKET}", "Write:${LOGS_BUCKET}"]
+    },
+    {
+      "name": "airflow-logs",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY}" }],
+      "actions": ["Read:${LOGS_BUCKET}", "List:${LOGS_BUCKET}", "Write:${LOGS_BUCKET}"]
+    }
+  ],
+  "sts": {
+    "tokenDuration": "1h",
+    "maxSessionLength": "12h",
+    "issuer": "seaweedfs-sts",
+    "signingKey": "${SEAWEEDFS_STS_SIGNING_KEY}"
+  },
+  "roles": [
+    {
+      "roleName": "polaris-vended",
+      "roleArn": "arn:aws:iam::000000000000:role/polaris-vended",
+      "trustPolicy": {
+        "Version": "2012-10-17",
+        "Statement": [{ "Effect": "Allow", "Principal": "*", "Action": "sts:AssumeRole" }]
+      },
+      "attachedPolicies": ["warehouse-access"]
+    }
+  ],
+  "policies": [
+    {
+      "name": "warehouse-access",
+      "document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": "s3:*",
+            "Resource": ["arn:aws:s3:::${WAREHOUSE_BUCKET}", "arn:aws:s3:::${WAREHOUSE_BUCKET}/*"]
+          }
+        ]
+      }
+    }
+  ]
+}

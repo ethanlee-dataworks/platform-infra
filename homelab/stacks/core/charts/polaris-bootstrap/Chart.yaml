@@ -1,0 +1,4 @@
+apiVersion: v2
+name: polaris-bootstrap
+description: Create Polaris's tables and root principal before the server starts.
+version: 0.1.0

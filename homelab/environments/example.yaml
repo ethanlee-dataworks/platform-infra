@@ -18,8 +18,9 @@ ingress:
 # External hostnames, reached through the ingress.
 domains:
   airflow: airflow-dev.example.com
-  minioApi: minio-dev.example.com
-  minioConsole: minio-console-dev.example.com
+  # S3 API. In-cluster lookups are rewritten to Traefik (s3-routing chart).
+  s3: s3-dev.example.com
+  polaris: polaris-dev.example.com
 
 # In-cluster addresses. Fixed by the stack layout — namespace `core`, and
 # `fullnameOverride: postgres` in the CNPG values. Listed here so no values file
@@ -28,22 +29,18 @@ domains:
 endpoints:
   postgres: postgres-rw.core.svc.cluster.local
   postgresPort: 5432
-  minioApi: http://minio.core.svc.cluster.local:9000
+  s3: http://seaweedfs-all-in-one.core.svc.cluster.local:8333
 
-# Three buckets, split by lifecycle so log churn cannot fill the disk out from
-# under the warehouse. Named in full rather than derived from one prefix — the
-# suffix rule would otherwise be repeated in every values file that references a
-# bucket, and a one-sided edit fails silently at runtime.
-#
-# warehouse must match data-platform's `datasets.warehouse` (s3a://<name>).
-minio:
-  warehouseBucket: dev
-  logsBucket: dev-logs
-  artifactsBucket: dev-artifacts
+# Buckets (data-platform reads them from spark.conf). Split by lifecycle and access:
+# landing = raw files, warehouse = Iceberg tables (Polaris only), logs = job logs.
+seaweedfs:
+  landingBucket: dataworks-dev-landing
+  warehouseBucket: dataworks-dev-warehouse
+  logsBucket: dataworks-dev-logs
 
 sizing:
   core:
-    minioPvc: 100Gi
+    seaweedfsPvc: 100Gi
     postgresStorage: 20Gi
 
 airflow:

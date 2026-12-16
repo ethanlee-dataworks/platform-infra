@@ -1,0 +1,3 @@
+image: apache/polaris-admin-tool:1.9.1
+realm: POLARIS
+jdbcUrl: ""

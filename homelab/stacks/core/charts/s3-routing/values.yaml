@@ -1,0 +1,4 @@
+host: ""
+ingressClassName: traefik
+# In-cluster target for the S3 hostname: Traefik, which terminates TLS with the cert below.
+traefikService: traefik.platform.svc.cluster.local
