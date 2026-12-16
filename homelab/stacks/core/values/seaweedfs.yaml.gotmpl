@@ -32,6 +32,25 @@ allInOne:
     limits:
       memory: 2Gi
 
+# Web UI with a file browser. Finds the master in the all-in-one pod.
+admin:
+  enabled: true
+  masters: seaweedfs-all-in-one.core.svc.cluster.local:9333
+  secret:
+    existingSecret: seaweedfs-admin
+    userKey: adminUser
+    pwKey: adminPassword
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  ingress:
+    enabled: true
+    className: {{ .Values.ingress.className | quote }}
+    host: {{ .Values.domains.seaweedfs | quote }}
+
 s3:
   ingress:
     enabled: true

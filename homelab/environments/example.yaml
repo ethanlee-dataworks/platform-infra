@@ -21,6 +21,8 @@ domains:
   # S3 API. In-cluster lookups are rewritten to Traefik (s3-routing chart).
   s3: s3-dev.example.com
   polaris: polaris-dev.example.com
+  # SeaweedFS admin UI (file browser). Password login.
+  seaweedfs: seaweedfs-dev.example.com
 
 # In-cluster addresses. Fixed by the stack layout — namespace `core`, and
 # `fullnameOverride: postgres` in the CNPG values. Listed here so no values file
