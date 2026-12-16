@@ -18,11 +18,13 @@ providers:
 ports:
   web:
     exposedPort: 80
+  # Outside traffic arrives as plain HTTP from the Cloudflare tunnel (web). In-cluster
+  # clients use HTTPS here with a real cert (s3-routing), so routers need TLS on this port.
   websecure:
     exposedPort: 443
     http:
       tls:
-        enabled: false
+        enabled: true
 
 service:
   type: ClusterIP
