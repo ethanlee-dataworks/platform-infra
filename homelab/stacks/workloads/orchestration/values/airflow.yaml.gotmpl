@@ -6,7 +6,7 @@ postgresql:
 redis:
   enabled: false
 
-# postgres-app, minio-root and airflow-admin are created in this namespace by
+# postgres-app, airflow-logs-s3 and airflow-admin are created in this namespace by
 # `mise run secrets:sync` from .env. Nothing here knows a password — the values
 # below reference the Secrets by name only.
 #
@@ -24,12 +24,12 @@ enableBuiltInSecretEnvVars:
   AIRFLOW_CONN_AIRFLOW_DB: false
 
 # Loads the Secrets as env vars: username/password from postgres-app,
-# rootUser/rootPassword from minio-root.
+# accessKey/secretKey from airflow-logs-s3 (SeaweedFS key for the logs bucket).
 extraEnvFrom: |
   - secretRef:
       name: postgres-app
   - secretRef:
-      name: minio-root
+      name: airflow-logs-s3
 
 # The connection URIs are assembled at container start from the secret env vars, so
 # no password lands in a rendered manifest. python does the percent-encoding —
@@ -43,17 +43,17 @@ extraEnv: |
   - name: AIRFLOW_CONN_AIRFLOW_DB_CMD
     value: >-
       python -c "import os, urllib.parse as u; print('postgresql+psycopg2://%s:%s@{{ .Values.endpoints.postgres }}:{{ .Values.endpoints.postgresPort }}/airflow?sslmode=disable' % (u.quote(os.environ['username']), u.quote(os.environ['password'])), end='')"
-  - name: AIRFLOW_CONN_MINIO_LOGS_CMD
-    value: >-
-      python -c "import os, urllib.parse as u; print('aws://%s:%s@?endpoint_url={{ .Values.endpoints.minioApi }}' % (u.quote(os.environ['rootUser']), u.quote(os.environ['rootPassword'])), end='')"
+  # Connections have no _CMD form. $(accessKey)/$(secretKey) come from envFrom (hex, JSON-safe).
+  - name: AIRFLOW_CONN_S3_LOGS
+    value: '{"conn_type": "aws", "login": "$(accessKey)", "password": "$(secretKey)", "extra": {"endpoint_url": "{{ .Values.endpoints.s3 }}", "region_name": "us-east-1"}}'
 
 config:
   logging:
     remote_logging: "True"
     # Logs go to the -logs bucket, never the warehouse: that bucket carries the
     # quota and the expiry rule that keep runaway task logs from filling the PVC.
-    remote_base_log_folder: s3://{{ .Values.minio.logsBucket }}/airflow
-    remote_log_conn_id: minio_logs
+    remote_base_log_folder: s3://{{ .Values.seaweedfs.logsBucket }}/airflow
+    remote_log_conn_id: s3_logs
   kubernetes:
     # KubernetesExecutor task pods land here, next to the control plane, so the
     # orchestration ResourceQuota bounds them.

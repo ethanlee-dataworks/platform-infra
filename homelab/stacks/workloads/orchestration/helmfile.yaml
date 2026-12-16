@@ -8,10 +8,10 @@ environments:
 
 ---
 
-# Tier 2 — toggle. Airflow only; MinIO, PostgreSQL and Polaris come from the core
+# Tier 2 — toggle. Airflow only; SeaweedFS, PostgreSQL and Polaris come from the core
 # stack and must already be up.
 #
-# Credentials (postgres-app, minio-root, airflow-admin) are created in this
+# Credentials (postgres-app, airflow-logs-s3, airflow-admin) are created in this
 # namespace by `mise run secrets:sync`, which `up --stack orchestration` runs first.
 # No copy hook, no cross-namespace plumbing — the source of truth is .env.
 #
