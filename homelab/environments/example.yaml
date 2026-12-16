@@ -21,6 +21,8 @@ domains:
   # S3 API. In-cluster lookups are rewritten to Traefik (s3-routing chart).
   s3: s3-dev.example.com
   polaris: polaris-dev.example.com
+  # Polaris Console (web UI). Logs in with a Polaris client id and secret.
+  polarisConsole: polaris-console-dev.example.com
   # SeaweedFS admin UI (file browser). Password login.
   seaweedfs: seaweedfs-dev.example.com
 

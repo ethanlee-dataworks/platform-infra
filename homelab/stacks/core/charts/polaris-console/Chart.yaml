@@ -1,0 +1,4 @@
+apiVersion: v2
+name: polaris-console
+description: Apache Polaris Console, a web UI that calls the Polaris API from the browser.
+version: 0.1.0

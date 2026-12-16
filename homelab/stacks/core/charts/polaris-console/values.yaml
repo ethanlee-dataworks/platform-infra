@@ -1,0 +1,7 @@
+# Built on the node by `mise run image:polaris-console`; no published image yet.
+image: polaris-console:7dab9f2
+# Browser-facing Polaris URL. Polaris must allow this chart's host in CORS.
+polarisUrl: ""
+realm: POLARIS
+host: ""
+ingressClassName: traefik

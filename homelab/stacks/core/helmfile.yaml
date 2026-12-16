@@ -96,3 +96,11 @@ releases:
       - values/polaris-setup.yaml.gotmpl
     needs:
       - polaris
+
+  - name: polaris-console
+    namespace: core
+    chart: ./charts/polaris-console
+    values:
+      - values/polaris-console.yaml.gotmpl
+    needs:
+      - polaris

@@ -220,6 +220,22 @@ sync_secret orchestration airflow-logs-s3 Opaque \
 echo "synced."
 '''
 
+[tasks."image:polaris-console"]
+description = "Build the Polaris Console image on the node and load it into k3s (no published image yet)"
+usage = 'flag "--host <host>" help="ssh host of the k3s node (default: homelab)"'
+# Keep the tag in step with stacks/core/charts/polaris-console/values.yaml.
+run = '''
+set -eu
+ref=7dab9f2e0d201b372c0f1c52164cfcc67cad6b60
+tag="polaris-console:$(echo $ref | cut -c1-7)"
+ssh "${usage_host:-homelab}" "set -eu
+d=\$(mktemp -d); trap 'rm -rf \$d' EXIT; cd \$d
+git init -q; git remote add origin https://github.com/apache/polaris-tools.git
+git fetch -q --depth 1 origin $ref; git checkout -q FETCH_HEAD
+docker build -q -f console/docker/Dockerfile -t $tag console
+docker save $tag | sudo k3s ctr images import -"
+'''
+
 [tasks."secrets:show"]
 description = "Print the credentials in a cluster Secret (they live only in the cluster)"
 usage = '''

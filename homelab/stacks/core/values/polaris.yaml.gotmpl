@@ -70,5 +70,11 @@ ingress:
           pathType: Prefix
   tls: []
 
+# The console calls the API from the browser.
+cors:
+  enabled: true
+  allowedOrigins:
+    - https://{{ .Values.domains.polarisConsole }}
+
 service:
   type: ClusterIP
