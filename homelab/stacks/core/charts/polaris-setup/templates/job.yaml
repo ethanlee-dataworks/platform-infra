@@ -27,6 +27,8 @@ spec:
             - { name: STORAGE_REGION, value: {{ .Values.storageRegion | quote }} }
             - { name: S3_ENDPOINT, value: {{ required "s3Endpoint is required" .Values.s3Endpoint | quote }} }
             - { name: S3_ENDPOINT_INTERNAL, value: {{ required "s3EndpointInternal is required" .Values.s3EndpointInternal | quote }} }
+            - name: ROOT_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: polaris-root, key: clientId } }
             - name: ROOT_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: polaris-root, key: clientSecret } }
             - name: SPARK_CLIENT_ID

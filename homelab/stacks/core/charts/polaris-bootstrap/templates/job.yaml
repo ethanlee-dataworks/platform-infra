@@ -17,7 +17,7 @@ spec:
           args:
             - bootstrap
             - --realm={{ .Values.realm }}
-            - --credential={{ .Values.realm }},root,$(ROOT_CLIENT_SECRET)
+            - --credential={{ .Values.realm }},$(ROOT_CLIENT_ID),$(ROOT_CLIENT_SECRET)
           env:
             - name: POLARIS_PERSISTENCE_TYPE
               value: relational-jdbc
@@ -32,6 +32,8 @@ spec:
               valueFrom: { secretKeyRef: { name: postgres-app, key: username } }
             - name: QUARKUS_DATASOURCE_PASSWORD
               valueFrom: { secretKeyRef: { name: postgres-app, key: password } }
+            - name: ROOT_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: polaris-root, key: clientId } }
             - name: ROOT_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: polaris-root, key: clientSecret } }
           resources:

@@ -5,7 +5,7 @@ python3 -c 'import os, sys; sys.stdout.write(os.path.expandvars(open("/setup/set
 if grep -v '^ *#' /tmp/setup.yaml | grep -n '\${'; then echo "unset variables in setup.yaml" >&2; exit 1; fi
 
 polaris_cli() {
-  polaris --base-url "$POLARIS_URL" --client-id root --client-secret "$ROOT_CLIENT_SECRET" --realm "$POLARIS_REALM" "$@"
+  polaris --base-url "$POLARIS_URL" --client-id "$ROOT_CLIENT_ID" --client-secret "$ROOT_CLIENT_SECRET" --realm "$POLARIS_REALM" "$@"
 }
 polaris_cli setup apply /tmp/setup.yaml
 # Pin credentials to the values in polaris-principals (setup apply generates random ones).
