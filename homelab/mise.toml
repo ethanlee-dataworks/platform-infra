@@ -86,7 +86,7 @@ for s in $order; do
       helmfile -f "$f" -e "$env" -l name=cert-manager apply
       helmfile -f "$f" -e "$env" apply
       ;;
-    core|orchestration)
+    core|orchestration|compute)
       # These namespaces adopt Secrets from secrets:sync, which must exist before the
       # charts install. secrets:sync is idempotent.
       mise run secrets:sync
@@ -166,7 +166,8 @@ for v in POSTGRES_APP_PASSWORD AIRFLOW_ADMIN_USERNAME AIRFLOW_ADMIN_PASSWORD \
   SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY SEAWEEDFS_STS_SIGNING_KEY SEAWEEDFS_UI_USER SEAWEEDFS_UI_PASSWORD \
   POLARIS_ROOT_CLIENT_ID POLARIS_ROOT_CLIENT_SECRET POLARIS_TOKEN_KEY \
   POLARIS_SPARK_CLIENT_ID POLARIS_SPARK_CLIENT_SECRET \
-  POLARIS_READER_CLIENT_ID POLARIS_READER_CLIENT_SECRET; do
+  POLARIS_READER_CLIENT_ID POLARIS_READER_CLIENT_SECRET \
+  SPARK_HISTORY_UI_USER SPARK_HISTORY_UI_PASSWORD; do
   eval "[ -n \"\${$v:-}\" ]" || { echo "set $v in .env" >&2; exit 1; }
 done
 
@@ -217,6 +218,16 @@ sync_secret orchestration airflow-viewer Opaque \
   "username=$AIRFLOW_VIEWER_USERNAME" "password=$AIRFLOW_VIEWER_PASSWORD"
 sync_secret orchestration airflow-logs-s3 Opaque \
   "accessKey=$SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY" "secretKey=$SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY"
+
+# Spark (data-platform): drivers expand ${VAR}s in spark.conf from spark-env; laptops
+# read spark-reader for the read-only homelab_* catalogs.
+sync_secret compute spark-env Opaque \
+  "POLARIS_CREDENTIAL=$POLARIS_SPARK_CLIENT_ID:$POLARIS_SPARK_CLIENT_SECRET" \
+  "S3_FILES_ACCESS_KEY=$SEAWEEDFS_SPARK_FILES_ACCESS_KEY" "S3_FILES_SECRET_KEY=$SEAWEEDFS_SPARK_FILES_SECRET_KEY"
+sync_secret compute spark-reader Opaque \
+  "HOMELAB_READER_CREDENTIAL=$POLARIS_READER_CLIENT_ID:$POLARIS_READER_CLIENT_SECRET"
+sync_secret compute spark-history-auth kubernetes.io/basic-auth \
+  "username=$SPARK_HISTORY_UI_USER" "password=$SPARK_HISTORY_UI_PASSWORD"
 
 echo "synced."
 '''

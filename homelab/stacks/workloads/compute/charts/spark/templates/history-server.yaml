@@ -1,0 +1,94 @@
+{{- $s3 := printf "-Dspark.hadoop.fs.s3a.endpoint=%s -Dspark.hadoop.fs.s3a.endpoint.region=us-east-1 -Dspark.hadoop.fs.s3a.path.style.access=true" (required "s3Endpoint is required" .Values.s3Endpoint) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-history
+  labels: { app: spark-history }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: spark-history }
+  template:
+    metadata:
+      labels: { app: spark-history }
+    spec:
+      # Spark requires the log directory to exist; on S3 that is a "dir/" marker object.
+      initContainers:
+        - name: mkdir
+          image: curlimages/curl:8.24.0
+          command:
+            - sh
+            - -c
+            - >-
+              curl -sSf -X PUT -H "Content-Length: 0"
+              --aws-sigv4 "aws:amz:us-east-1:s3" -u "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY"
+              "{{ .Values.s3Endpoint }}/{{ trimPrefix "s3a://" (required "eventLogDir is required" .Values.eventLogDir) }}/"
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: spark-env, key: S3_FILES_ACCESS_KEY } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: spark-env, key: S3_FILES_SECRET_KEY } }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+      containers:
+        - name: history
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: Always
+          command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.history.HistoryServer]
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: { secretKeyRef: { name: spark-env, key: S3_FILES_ACCESS_KEY } }
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: spark-env, key: S3_FILES_SECRET_KEY } }
+            - name: SPARK_DAEMON_MEMORY
+              value: 512m
+            - name: SPARK_HISTORY_OPTS
+              value: >-
+                -Dspark.history.fs.logDirectory={{ .Values.eventLogDir }}
+                -Dspark.history.fs.cleaner.enabled=true
+                -Dspark.history.fs.cleaner.maxAge=30d
+                {{ $s3 }}
+          ports:
+            - { name: http, containerPort: 18080 }
+          readinessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 768Mi }
+            limits: { memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-history
+spec:
+  selector: { app: spark-history }
+  ports:
+    - { name: http, port: 18080, targetPort: http }
+---
+# The UI has no login of its own. User and password come from secrets:sync.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: spark-history-auth
+spec:
+  basicAuth:
+    secret: spark-history-auth
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: spark-history
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-spark-history-auth@kubernetescrd
+spec:
+  ingressClassName: {{ .Values.ingressClassName | quote }}
+  rules:
+    - host: {{ required "host is required" .Values.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: spark-history, port: { name: http } }

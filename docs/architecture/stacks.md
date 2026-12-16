@@ -30,11 +30,11 @@ Operators live in tier 0, their custom resources in tier 2. Strimzi is tier 0; t
 
 | Folder | NS | Tier | What's in it |
 | --- | --- | --- | --- |
-| `platform` | `platform` | 0 | Traefik, namespaces + ResourceQuota + LimitRange, RBAC, snapshot-controller, and every operator: CNPG, Spark, Strimzi, Flink, StarRocks |
+| `platform` | `platform` | 0 | Traefik, namespaces + ResourceQuota + LimitRange, RBAC, snapshot-controller, and every operator: CNPG, Strimzi, Flink, StarRocks |
 | `observability` | `observability` | 0 | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs |
-| `core` | `core` | 1 | SeaweedFS (S3 + STS), CNPG `Cluster`, Polaris, S3 hostname routing |
+| `core` | `core` | 1 | SeaweedFS (S3 + STS), CNPG `Cluster`, Polaris, in-cluster routing for the S3 and Polaris hostnames |
 | `workloads/orchestration` | `orchestration` | 2 | Airflow |
-| `workloads/compute` | `compute` | 2 | Trino, StarRocks, Spark driver RBAC + demo `SparkApplication`s |
+| `workloads/compute` | `compute` | 2 | Spark driver RBAC + History Server (jobs are plain `spark-submit` from data-platform), Trino, StarRocks |
 | `workloads/stream` | `stream` | 2 | Kafka (Strimzi CR), kafka-ui, Kafka Connect |
 | `workloads/ml` | `ml` | 2 | MLflow, Kubeflow Pipelines (standalone) |
 | `workloads/governance` | `governance` | 2 | OpenMetadata, Superset |
@@ -117,7 +117,7 @@ Fresh k3s after reinstall was **931 MiB** (2026-07-20, measured). Everything els
 | ml                  | ~3       | MLflow is small; KFP standalone is most of it     |
 | governance          | ~5       | OpenMetadata + OpenSearch                         |
 
-Controllers are not what fills the node. CNPG runs around 100 MiB, Spark 200, Strimzi 350, Flink 300 — roughly 1 GiB for the whole set. Data planes are the expensive part, which is why tier 0 stays resident and tier 2 toggles.
+Controllers are not what fills the node. CNPG runs around 100 MiB, Strimzi 350, Flink 300 — under 1 GiB for the whole set. Data planes are the expensive part, which is why tier 0 stays resident and tier 2 toggles.
 
 ## Where to put something new
 

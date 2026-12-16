@@ -1,0 +1,4 @@
+eventLogDir: s3a://{{ .Values.seaweedfs.logsBucket }}/spark-events
+s3Endpoint: {{ .Values.endpoints.s3 | quote }}
+host: {{ .Values.domains.sparkHistory | quote }}
+ingressClassName: {{ .Values.ingress.className | quote }}

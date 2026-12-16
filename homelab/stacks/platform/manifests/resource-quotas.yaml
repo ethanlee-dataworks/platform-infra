@@ -50,7 +50,7 @@ spec:
     requests.memory: 4Gi
     limits.memory: 8Gi
 ---
-# Spark drivers and executors share this with Trino workers.
+# Spark drivers, executors and the History Server share this with Trino workers.
 apiVersion: v1
 kind: ResourceQuota
 metadata:

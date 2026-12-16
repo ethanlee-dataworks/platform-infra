@@ -35,8 +35,6 @@ repositories:
     url: https://traefik.github.io/charts
   - name: cnpg
     url: https://cloudnative-pg.github.io/charts
-  - name: spark-operator
-    url: https://kubeflow.github.io/spark-operator
   - name: strimzi
     url: https://strimzi.io/charts/
   # Apache serves the Flink operator chart from a per-version path, so the repo URL
@@ -96,14 +94,6 @@ releases:
     atomic: false
     values:
       - values/cnpg.yaml
-
-  - name: spark-operator
-    namespace: platform
-    chart: spark-operator/spark-operator
-    version: 2.5.1
-    atomic: false
-    values:
-      - values/spark-operator.yaml
 
   - name: strimzi
     namespace: platform

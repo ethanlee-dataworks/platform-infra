@@ -8,7 +8,7 @@ Built as a portfolio piece for ML platform engineering: the interesting part is 
 
 - **Lifecycle tiers, not one big deploy.** A resident base (ingress, operators, object store, catalog, PostgreSQL) stays up; workload engines toggle. `mise run up --stack compute`, `mise run down --stack compute` — memory returns to the node when a workload is off.
 - **The repo is the source of truth.** Every chart version is pinned, and `mise run diff` shows any divergence between the repo and the cluster. No hidden `kubectl apply` history.
-- **Operators separated from their workloads.** CNPG, Spark, Strimzi and Flink operators live once in the always-on base; the custom resources they manage (Kafka clusters, SparkApplications) come and go with the toggled stacks. Toggling an operator would orphan live CRs — so it never toggles.
+- **Operators separated from their workloads.** CNPG, Strimzi and Flink operators live once in the always-on base; the custom resources they manage (Postgres and Kafka clusters, Flink deployments) come and go with the toggled stacks. Toggling an operator would orphan live CRs — so it never toggles.
 - **Secrets never touch git.** Passwords live in a gitignored `.env`; `mise run secrets:sync` turns them into Kubernetes Secrets the charts adopt by name. Nothing in the repo, and nothing in a rendered manifest, is a credential.
 - **Resource-budgeted by design.** Every release declares requests/limits and every namespace has a ResourceQuota, because on 27 GiB a runaway Spark executor cannot be allowed to starve the control plane.
 
@@ -21,7 +21,7 @@ flowchart TB
     subgraph T0["Tier 0 · platform + observability — always on"]
         direction LR
         ING["Traefik · cert-manager"]
-        OPS["operators<br/>CNPG · Spark · Strimzi · Flink"]
+        OPS["operators<br/>CNPG · Strimzi · Flink"]
         OBS["VictoriaMetrics · Grafana"]
     end
     subgraph T1["Tier 1 · core — always on (state)"]
@@ -33,7 +33,7 @@ flowchart TB
     subgraph T2["Tier 2 · workloads — toggled"]
         direction LR
         ORCH["orchestration<br/>Airflow"]
-        COMP["compute<br/>Spark · Trino"]
+        COMP["compute<br/>Spark History · Trino"]
         STRM["stream<br/>Kafka · Flink"]
         ML["ml<br/>MLflow · KFP"]
         GOV["governance<br/>OpenMetadata · Superset"]
@@ -50,7 +50,7 @@ A batch pipeline exercises the whole stack: Airflow orchestrates a Spark job tha
 
 ```mermaid
 flowchart LR
-    AF["Airflow<br/><i>orchestration</i>"] -->|submits| SP["SparkApplication<br/><i>compute</i>"]
+    AF["Airflow<br/><i>orchestration</i>"] -->|spark-submit| SP["Spark job<br/><i>compute</i>"]
     SP -->|writes Iceberg| S3["SeaweedFS<br/><i>core</i>"]
     SP -->|registers table| POL["Polaris<br/><i>core</i>"]
     TR["Trino<br/><i>compute</i>"] -->|reads catalog| POL
@@ -67,7 +67,7 @@ Tiers, namespaces, profiles, the memory budget and where-to-put-something rules:
 | `observability`           | 0    | VictoriaMetrics k8s-stack, Grafana, VictoriaLogs           | planned |
 | `core`                    | 1    | SeaweedFS, PostgreSQL (CNPG), Polaris                      | ✅      |
 | `workloads/orchestration` | 2    | Airflow                                                    | ✅      |
-| `workloads/compute`       | 2    | Spark, Trino                                               | planned |
+| `workloads/compute`       | 2    | Spark driver RBAC, Spark History Server; Trino             | partial |
 | `workloads/stream`        | 2    | Kafka, Flink, kafka-ui                                     | planned |
 | `workloads/ml`            | 2    | MLflow, Kubeflow Pipelines                                 | planned |
 | `workloads/governance`    | 2    | OpenMetadata, Superset                                     | planned |

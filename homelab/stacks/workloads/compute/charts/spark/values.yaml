@@ -1,0 +1,7 @@
+# data-platform's Spark image: Spark 4.1.1 with the hadoop-aws jars the History Server needs.
+image: ghcr.io/ethanlee-dataworks/data-platform/spark:main-latest
+# Drivers write event logs here (data-platform spark.conf); the History Server reads them.
+eventLogDir: ""
+s3Endpoint: ""
+host: ""
+ingressClassName: traefik

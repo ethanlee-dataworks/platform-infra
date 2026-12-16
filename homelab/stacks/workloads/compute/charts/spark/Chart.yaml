@@ -1,0 +1,4 @@
+apiVersion: v2
+name: spark
+description: ServiceAccount for Spark drivers and the Spark History Server.
+version: 0.1.0

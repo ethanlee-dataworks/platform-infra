@@ -1,0 +1,27 @@
+environments:
+  homelab:
+    values:
+      - ../../../environments/homelab.yaml
+  default:
+    values:
+      - ../../../environments/example.yaml
+
+---
+
+# Tier 2 — toggle. Spark runs as plain spark-submit --deploy-mode cluster from
+# data-platform; this stack only gives it a ServiceAccount and the History Server.
+#
+# Credentials (spark-env, spark-reader, spark-history-auth) are created in this
+# namespace by `mise run secrets:sync`, which `up --stack compute` runs first.
+helmDefaults:
+  createNamespace: false
+  wait: true
+  timeout: 900
+  atomic: true
+
+releases:
+  - name: spark
+    namespace: compute
+    chart: ./charts/spark
+    values:
+      - values/spark.yaml.gotmpl
