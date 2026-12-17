@@ -5,4 +5,5 @@ prettier = "3.5.3"
 
 [tasks."format:docs"]
 description = "Format markdown (unwrap prose, normalize tables/lists)"
-run = 'prettier --write --ignore-path .prettierignore "**/*.md" "work/**/*.md"'
+# No ignore file, so gitignored work/ is formatted too.
+run = 'prettier --write --prose-wrap never --print-width 120 --ignore-path /dev/null "**/*.md" "!**/node_modules/**"'
