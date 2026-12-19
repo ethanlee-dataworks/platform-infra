@@ -98,6 +98,13 @@ statsd:
 # immediately.
 migrateDatabaseJob:
   useHelmHooks: false
+  resources: &jobResources
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 768Mi
 
 # The admin account. The chart default is admin/admin, baked straight into the job
 # args and thus into the rendered manifest. Instead the username and password come
@@ -109,6 +116,7 @@ migrateDatabaseJob:
 # actually matters.
 createUserJob:
   useHelmHooks: false
+  resources: *jobResources
   env:
     - name: AIRFLOW_ADMIN_USERNAME
       valueFrom:
@@ -177,7 +185,12 @@ ingress:
     tls:
       enabled: false
 
+# Recreate: old and new pods side by side fill the namespace quota, which blocks the
+# migration job that the new pods wait for. It also keeps two Airflow versions off one database.
 scheduler:
+  strategy: &recreate
+    type: Recreate
+    rollingUpdate: null # the chart sets one for some components
   logGroomerSidecar:
     enabled: false
   resources:
@@ -189,6 +202,7 @@ scheduler:
       memory: 1Gi
 
 triggerer:
+  strategy: *recreate
   logGroomerSidecar:
     enabled: false
   # No PVC. Remote logging leaves the triggerer no local logs worth keeping, and
@@ -204,6 +218,7 @@ triggerer:
       memory: 512Mi
 
 dagProcessor:
+  strategy: *recreate
   logGroomerSidecar:
     enabled: false
   resources:
@@ -215,6 +230,7 @@ dagProcessor:
       memory: 512Mi
 
 apiServer:
+  strategy: *recreate
   resources:
     requests:
       cpu: 300m
