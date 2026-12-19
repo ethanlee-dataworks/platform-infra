@@ -1,5 +1,12 @@
 executor: KubernetesExecutor
 
+# Airflow with the Spark provider and spark-submit (image/Dockerfile), built on the node by
+# `mise run image:airflow`. The chart still defaults to 3.2.2.
+# Set as the default image, not images.airflow: worker pods only follow the default.
+airflowVersion: 3.4.1
+defaultAirflowRepository: airflow
+defaultAirflowTag: 3.4.1-spark4.1.1
+
 postgresql:
   enabled: false
 
@@ -46,6 +53,9 @@ extraEnv: |
   # Connections have no _CMD form. $(accessKey)/$(secretKey) come from envFrom (hex, JSON-safe).
   - name: AIRFLOW_CONN_S3_LOGS
     value: '{"conn_type": "aws", "login": "$(accessKey)", "password": "$(secretKey)", "extra": {"endpoint_url": "{{ .Values.endpoints.s3 }}", "region_name": "us-east-1"}}'
+  # SparkSubmitOperator: drivers start in `compute` as the worker's ServiceAccount (compute stack's RBAC).
+  - name: AIRFLOW_CONN_SPARK_K8S
+    value: '{"conn_type": "spark", "host": "k8s://https://kubernetes.default.svc", "extra": {"namespace": "compute", "deploy-mode": "cluster"}}'
 
 config:
   logging:
@@ -218,10 +228,11 @@ workers:
     enabled: false
   persistence:
     enabled: false
+  # Room for the spark-submit JVM next to the task process.
   resources:
     requests:
       cpu: 200m
-      memory: 256Mi
+      memory: 512Mi
     limits:
       cpu: "1"
-      memory: 512Mi
+      memory: 1Gi

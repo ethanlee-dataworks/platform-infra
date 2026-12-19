@@ -56,7 +56,7 @@ airflow:
   gitSync:
     repo: https://github.com/ethanlee-dataworks/data-platform.git
     branch: main
-    subPath: ""
+    subPath: dags
 
 # One CNPG cluster in `core` serves every stack. Databases are declared up front so
 # bringing up a tier-2 stack never requires touching core again.

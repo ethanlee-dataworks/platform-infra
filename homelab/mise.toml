@@ -254,6 +254,18 @@ docker build -q -f console/docker/Dockerfile -t $tag console
 docker save $tag | sudo k3s ctr images import -"
 '''
 
+[tasks."image:airflow"]
+description = "Build the Airflow image (Spark provider + spark-submit) on the node and load it into k3s"
+usage = 'flag "--host <host>" help="ssh host of the k3s node (default: homelab)"'
+# Keep the tag in step with stacks/workloads/orchestration/values/airflow.yaml.gotmpl.
+run = '''
+set -eu
+tag=airflow:3.4.1-spark4.1.1
+tar -C stacks/workloads/orchestration/image -c Dockerfile | ssh "${usage_host:-homelab}" "set -eu
+docker build -q -t $tag -
+docker save $tag | sudo k3s ctr images import -"
+'''
+
 [tasks."secrets:show"]
 description = "Print the credentials in a cluster Secret (they live only in the cluster)"
 usage = '''
