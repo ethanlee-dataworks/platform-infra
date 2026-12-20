@@ -68,6 +68,9 @@ config:
     # KubernetesExecutor task pods land here, next to the control plane, so the
     # orchestration ResourceQuota bounds them.
     namespace: orchestration
+  kubernetes_executor:
+    # When the quota is full, wait for room. The default (0) fails the task at once.
+    task_publish_max_retries: "-1"
   # TODO: raise min_file_process_interval well above its 30s default — DAG parsing
   # churn is the usual cause of scheduler memory growth. The section moved between
   # Airflow 2 ([scheduler]) and 3 ([dag_processor]); confirm against the version
