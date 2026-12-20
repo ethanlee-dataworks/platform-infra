@@ -1,5 +1,6 @@
 # Drivers create and clean up their executor pods, services and config maps. Airflow task pods
-# create the drivers the same way (SparkSubmitOperator), then watch and delete them.
+# create the drivers the same way (SparkSubmitOperator), then watch and delete them. They also
+# start simulator and dbt pods (KubernetesPodOperator) and copy those pods' logs.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -13,6 +14,9 @@ rules:
   - apiGroups: [""]
     resources: [pods, services, configmaps, persistentvolumeclaims]
     verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+  - apiGroups: [""]
+    resources: [pods/log, events]
+    verbs: [get, list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

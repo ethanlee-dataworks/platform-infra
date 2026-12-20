@@ -21,6 +21,11 @@
       "actions": ["Read:${LANDING_BUCKET}", "List:${LANDING_BUCKET}"]
     },
     {
+      "name": "simulator",
+      "credentials": [{ "accessKey": "${SEAWEEDFS_SIMULATOR_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_SIMULATOR_SECRET_KEY}" }],
+      "actions": ["Read:${SOURCE_BUCKET}", "List:${SOURCE_BUCKET}", "Write:${SOURCE_BUCKET}", "Write:${LANDING_BUCKET}"]
+    },
+    {
       "name": "airflow-logs",
       "credentials": [{ "accessKey": "${SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY}", "secretKey": "${SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY}" }],
       "actions": ["Read:${LOGS_BUCKET}", "List:${LOGS_BUCKET}", "Write:${LOGS_BUCKET}"]

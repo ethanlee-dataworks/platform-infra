@@ -164,10 +164,12 @@ for v in POSTGRES_APP_PASSWORD AIRFLOW_ADMIN_USERNAME AIRFLOW_ADMIN_PASSWORD \
   SEAWEEDFS_POLARIS_ACCESS_KEY SEAWEEDFS_POLARIS_SECRET_KEY \
   SEAWEEDFS_SPARK_FILES_ACCESS_KEY SEAWEEDFS_SPARK_FILES_SECRET_KEY \
   SEAWEEDFS_LANDING_READER_ACCESS_KEY SEAWEEDFS_LANDING_READER_SECRET_KEY \
+  SEAWEEDFS_SIMULATOR_ACCESS_KEY SEAWEEDFS_SIMULATOR_SECRET_KEY \
   SEAWEEDFS_AIRFLOW_LOGS_ACCESS_KEY SEAWEEDFS_AIRFLOW_LOGS_SECRET_KEY SEAWEEDFS_STS_SIGNING_KEY SEAWEEDFS_UI_USER SEAWEEDFS_UI_PASSWORD \
   POLARIS_ROOT_CLIENT_ID POLARIS_ROOT_CLIENT_SECRET POLARIS_TOKEN_KEY \
   POLARIS_SPARK_CLIENT_ID POLARIS_SPARK_CLIENT_SECRET \
   POLARIS_READER_CLIENT_ID POLARIS_READER_CLIENT_SECRET \
+  POLARIS_DBT_CLIENT_ID POLARIS_DBT_CLIENT_SECRET \
   SPARK_HISTORY_UI_USER SPARK_HISTORY_UI_PASSWORD GRAFANA_ADMIN_USER GRAFANA_ADMIN_PASSWORD; do
   eval "[ -n \"\${$v:-}\" ]" || { echo "set $v in .env" >&2; exit 1; }
 done
@@ -178,7 +180,7 @@ POSTGRES_APP_USER=app
 # Bucket names for the IAM template come from the environment file.
 env_file="environments/${HELMFILE_ENV:-homelab}.yaml"
 bucket() { sed -n "s/^  $1: *//p" "$env_file"; }
-export LANDING_BUCKET="$(bucket landingBucket)" WAREHOUSE_BUCKET="$(bucket warehouseBucket)" LOGS_BUCKET="$(bucket logsBucket)"
+export SOURCE_BUCKET="$(bucket sourceBucket)" LANDING_BUCKET="$(bucket landingBucket)" WAREHOUSE_BUCKET="$(bucket warehouseBucket)" LOGS_BUCKET="$(bucket logsBucket)"
 
 # apply, not create: CNPG owns postgres-app and recreates it within a second. A
 # Secret's type is immutable, so it must match what exists (basic-auth for postgres-app).
@@ -211,7 +213,8 @@ sync_secret core polaris-root Opaque \
   "clientId=$POLARIS_ROOT_CLIENT_ID" "clientSecret=$POLARIS_ROOT_CLIENT_SECRET"
 sync_secret core polaris-principals Opaque \
   "sparkClientId=$POLARIS_SPARK_CLIENT_ID" "sparkClientSecret=$POLARIS_SPARK_CLIENT_SECRET" \
-  "readerClientId=$POLARIS_READER_CLIENT_ID" "readerClientSecret=$POLARIS_READER_CLIENT_SECRET"
+  "readerClientId=$POLARIS_READER_CLIENT_ID" "readerClientSecret=$POLARIS_READER_CLIENT_SECRET" \
+  "dbtClientId=$POLARIS_DBT_CLIENT_ID" "dbtClientSecret=$POLARIS_DBT_CLIENT_SECRET"
 
 sync_secret observability grafana-admin Opaque \
   "admin-user=$GRAFANA_ADMIN_USER" "admin-password=$GRAFANA_ADMIN_PASSWORD"
@@ -232,6 +235,11 @@ sync_secret compute spark-reader Opaque \
   "HOMELAB_READER_CREDENTIAL=$POLARIS_READER_CLIENT_ID:$POLARIS_READER_CLIENT_SECRET" \
   "HOMELAB_LANDING_ACCESS_KEY=$SEAWEEDFS_LANDING_READER_ACCESS_KEY" \
   "HOMELAB_LANDING_SECRET_KEY=$SEAWEEDFS_LANDING_READER_SECRET_KEY"
+# Pods that Airflow starts from data-platform's other images (dags/common/pod.py).
+sync_secret compute simulator-env Opaque \
+  "AWS_ACCESS_KEY_ID=$SEAWEEDFS_SIMULATOR_ACCESS_KEY" "AWS_SECRET_ACCESS_KEY=$SEAWEEDFS_SIMULATOR_SECRET_KEY"
+sync_secret compute dbt-env Opaque \
+  "POLARIS_CLIENT_ID=$POLARIS_DBT_CLIENT_ID" "POLARIS_CLIENT_SECRET=$POLARIS_DBT_CLIENT_SECRET"
 sync_secret compute spark-history-auth kubernetes.io/basic-auth \
   "username=$SPARK_HISTORY_UI_USER" "password=$SPARK_HISTORY_UI_PASSWORD"
 

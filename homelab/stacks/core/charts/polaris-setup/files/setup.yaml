@@ -2,6 +2,7 @@
 principal_roles:
   - spark
   - reader
+  - dbt
 
 principals:
   spark:
@@ -9,6 +10,9 @@ principals:
   # Read-only, for other envs (local) reading this one.
   reader:
     roles: [reader]
+  # Reads silver, writes gold.
+  dbt:
+    roles: [dbt]
 
 catalogs:
   - name: bronze
@@ -47,7 +51,7 @@ catalogs:
         privileges:
           catalog: [CATALOG_MANAGE_CONTENT, TABLE_WRITE_DATA]
       silver_reader:
-        assign_to: [reader]
+        assign_to: [reader, dbt]
         privileges:
           catalog: [NAMESPACE_LIST, NAMESPACE_READ_PROPERTIES, TABLE_LIST, TABLE_READ_DATA]
 
@@ -63,7 +67,7 @@ catalogs:
     path_style_access: true
     roles:
       gold_writer:
-        assign_to: [spark]
+        assign_to: [spark, dbt]
         privileges:
           catalog: [CATALOG_MANAGE_CONTENT, TABLE_WRITE_DATA]
       gold_reader:

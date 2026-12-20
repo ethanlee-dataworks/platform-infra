@@ -18,6 +18,7 @@ allInOne:
     # Built from .env by `mise run secrets:sync` (stacks/core/seaweedfs-iam.json).
     existingConfigSecret: seaweedfs-s3-config
     createBuckets:
+      - name: {{ .Values.seaweedfs.sourceBucket | quote }}
       - name: {{ .Values.seaweedfs.landingBucket | quote }}
       - name: {{ .Values.seaweedfs.warehouseBucket | quote }}
       - name: {{ .Values.seaweedfs.logsBucket | quote }}

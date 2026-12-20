@@ -39,6 +39,10 @@ spec:
               valueFrom: { secretKeyRef: { name: polaris-principals, key: readerClientId } }
             - name: READER_CLIENT_SECRET
               valueFrom: { secretKeyRef: { name: polaris-principals, key: readerClientSecret } }
+            - name: DBT_CLIENT_ID
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: dbtClientId } }
+            - name: DBT_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: polaris-principals, key: dbtClientSecret } }
           volumeMounts:
             - { name: setup, mountPath: /setup }
           resources:

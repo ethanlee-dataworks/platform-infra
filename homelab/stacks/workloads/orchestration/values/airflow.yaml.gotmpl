@@ -227,7 +227,8 @@ dagProcessor:
       memory: 256Mi
     limits:
       cpu: 500m
-      memory: 512Mi
+      # Parsing imports the Spark and Kubernetes providers. 512Mi was killed repeatedly.
+      memory: 1Gi
 
 apiServer:
   strategy: *recreate

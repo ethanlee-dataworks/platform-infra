@@ -11,4 +11,5 @@ polaris_cli setup apply /tmp/setup.yaml
 # Pin credentials to the values in polaris-principals (setup apply generates random ones).
 polaris_cli principals reset spark --new-client-id "$SPARK_CLIENT_ID" --new-client-secret "$SPARK_CLIENT_SECRET" >/dev/null
 polaris_cli principals reset reader --new-client-id "$READER_CLIENT_ID" --new-client-secret "$READER_CLIENT_SECRET" >/dev/null
+polaris_cli principals reset dbt --new-client-id "$DBT_CLIENT_ID" --new-client-secret "$DBT_CLIENT_SECRET" >/dev/null
 echo "principal credentials set"

@@ -41,8 +41,10 @@ endpoints:
   s3: http://seaweedfs-all-in-one.core.svc.cluster.local:8333
 
 # Buckets (data-platform reads them from spark.conf). Split by lifecycle and access:
+# source = original datasets that data-platform's simulator replays (Spark cannot read it),
 # landing = raw files, warehouse = Iceberg tables (Polaris only), logs = job logs.
 seaweedfs:
+  sourceBucket: dataworks-dev-source
   landingBucket: dataworks-dev-landing
   warehouseBucket: dataworks-dev-warehouse
   logsBucket: dataworks-dev-logs
